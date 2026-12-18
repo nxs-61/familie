@@ -14,7 +14,7 @@ Ein Cloudflare Worker (`src/index.js`) mit
 
 ## Einrichtung
 1. D1-Datenbank `familie` anlegen, ID in `wrangler.toml` eintragen.
-2. Email Service für `kilic.one` aktivieren (Absender `familie@kilic.one`).
+2. Email Service für `kilic.one` aktivieren (Absender `familie@family.kilic.one`).
 3. Secret `ADMIN_EMAIL` setzen (deine E-Mail). Damit meldest du dich als Admin an.
 4. Deploy: Workers Builds (verbunden mit diesem Repo) oder `npx wrangler deploy`.
 5. In der App unter Einstellungen → Familie die Eltern hinzufügen. Per „Login-Link“ können sie sich auch ohne E-Mail-Code anmelden.

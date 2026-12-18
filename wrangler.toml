@@ -33,7 +33,7 @@ name = "EMAIL"
 crons = ["*/5 * * * *"]
 
 [vars]
-MAIL_FROM = "familie@kilic.one"
+MAIL_FROM = "familie@family.kilic.one"
 ADMIN_NAME = "Hasan"
 
 [observability]
