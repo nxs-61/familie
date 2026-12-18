@@ -136,6 +136,14 @@ function publicUser(u) {
   };
 }
 
+// Wie heißt "target" aus Sicht von "viewer"? (Spitznamen pro Person, vom Admin gepflegt)
+async function nameFor(env, viewerId, target) {
+  const row = await env.DB.prepare("SELECT name FROM nicknames WHERE viewer_id = ? AND target_id = ?")
+    .bind(viewerId, target.id)
+    .first();
+  return row ? row.name : target.name;
+}
+
 // Alle offenen Live-Verbindungen benachrichtigen
 async function broadcast(env) {
   const stub = env.LIVE.get(env.LIVE.idFromName("family"));
@@ -254,11 +262,26 @@ async function handleApi(request, env, ctx, url) {
 
   if (path === "/api/me" && method === "GET") {
     const users = await env.DB.prepare("SELECT * FROM users ORDER BY id").all();
+    const nicks = await env.DB.prepare("SELECT * FROM nicknames").all();
+    const mine = Object.fromEntries(nicks.results.filter((n) => n.viewer_id === me.id).map((n) => [n.target_id, n.name]));
     const vapid = await getVapid(env.DB);
     const today = berlinNow().date;
     return json({
       me: publicUser(me),
-      users: users.results.map((u) => ({ id: u.id, name: u.name, ...(me.is_admin ? { email: u.email, lang: u.lang } : {}) })),
+      users: users.results.map((u) => ({
+        id: u.id,
+        name: mine[u.id] || u.name,
+        ...(me.is_admin
+          ? {
+              realName: u.name,
+              email: u.email,
+              lang: u.lang,
+              nicknames: Object.fromEntries(
+                nicks.results.filter((n) => n.target_id === u.id).map((n) => [n.viewer_id, n.name])
+              ),
+            }
+          : {}),
+      })),
       vapidPublicKey: vapid.publicKey,
       today,
     });
@@ -311,11 +334,11 @@ async function handleApi(request, env, ctx, url) {
         targets
           .filter((u) => u.id !== me.id)
           .map((u) =>
-            pushToUser(env, u.id, {
-              title: tr(u.lang).newTask(me.name),
+            nameFor(env, u.id, me).then((nm) => pushToUser(env, u.id, {
+              title: tr(u.lang).newTask(nm),
               body: photoId ? `${title} · ${tr(u.lang).photo}` : title,
               tag: "new",
-            })
+            }))
           )
       )
     );
@@ -339,7 +362,9 @@ async function handleApi(request, env, ctx, url) {
           const creator = await env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(task.created_by).first();
           if (creator)
             ctx.waitUntil(
-              pushToUser(env, creator.id, { title: tr(creator.lang).doneTask(me.name), body: task.title, tag: "done" })
+              nameFor(env, creator.id, me).then((nm) =>
+                pushToUser(env, creator.id, { title: tr(creator.lang).doneTask(nm), body: task.title, tag: "done" })
+              )
             );
         }
       }
@@ -402,8 +427,13 @@ async function handleApi(request, env, ctx, url) {
     await env.DB.prepare("INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)").bind(key, String(Date.now())).run();
     const others = await env.DB.prepare("SELECT * FROM users WHERE id != ?").bind(me.id).all();
     const counts = await Promise.all(
-      others.results.map((u) =>
-        pushToUser(env, u.id, { title: tr(u.lang).help(me.name), body: tr(u.lang).helpBody, tag: `help${me.id}`, urgent: true })
+      others.results.map(async (u) =>
+        pushToUser(env, u.id, {
+          title: tr(u.lang).help(await nameFor(env, u.id, me)),
+          body: tr(u.lang).helpBody,
+          tag: `help${me.id}`,
+          urgent: true,
+        })
       )
     );
     return json({ ok: true, sent: counts.reduce((a, b) => a + b, 0) });
@@ -491,6 +521,19 @@ async function handleApi(request, env, ctx, url) {
           id
         )
         .run();
+      if (b.nicknames && typeof b.nicknames === "object") {
+        const stmts = [];
+        for (const [viewer, nick] of Object.entries(b.nicknames)) {
+          const v = Number(viewer);
+          const n = String(nick || "").trim().slice(0, 40);
+          stmts.push(
+            n
+              ? env.DB.prepare("INSERT OR REPLACE INTO nicknames (viewer_id, target_id, name) VALUES (?, ?, ?)").bind(v, id, n)
+              : env.DB.prepare("DELETE FROM nicknames WHERE viewer_id = ? AND target_id = ?").bind(v, id)
+          );
+        }
+        if (stmts.length) await env.DB.batch(stmts);
+      }
       ctx.waitUntil(broadcast(env));
       return json({ ok: true });
     }
@@ -501,6 +544,7 @@ async function handleApi(request, env, ctx, url) {
         env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(id),
         env.DB.prepare("DELETE FROM push_subs WHERE user_id = ?").bind(id),
         env.DB.prepare("DELETE FROM tasks WHERE assignee_id = ?").bind(id),
+        env.DB.prepare("DELETE FROM nicknames WHERE viewer_id = ? OR target_id = ?").bind(id, id),
       ]);
       ctx.waitUntil(broadcast(env));
       return json({ ok: true });

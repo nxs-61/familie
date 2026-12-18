@@ -58,6 +58,12 @@ export const SCHEMA = [
     created_by INTEGER NOT NULL,
     created_at INTEGER NOT NULL
   )`,
+  `CREATE TABLE IF NOT EXISTS nicknames (
+    viewer_id INTEGER NOT NULL,
+    target_id INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    PRIMARY KEY (viewer_id, target_id)
+  )`,
   `CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
 ];
 

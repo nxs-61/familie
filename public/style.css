@@ -4,7 +4,7 @@
   --muted: #5B6660; --chip: #E7EBE5; --red: #D9483B; --orange: #E9A23B; --text: #1F2A24;
   --fs: 1;
 }
-html { font-size: calc(17px * var(--fs)); }
+html { font-size: calc(17px * var(--fs)); touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
 button { font: inherit; color: inherit; border: none; background: none; cursor: pointer; }
 input, select, textarea { font: inherit; color: inherit; }
@@ -123,3 +123,37 @@ textarea.inp { min-height: 96px; }
 .photo-wrap { position: relative; margin-bottom: 18px; }
 .photo-wrap .photo { margin-bottom: 6px; max-height: 220px; object-fit: cover; }
 .photo-x { position: absolute; top: 8px; right: 8px; width: 44px; height: 44px; border-radius: 50%; background: rgba(0,0,0,.6); color: #fff; font-size: 1.2rem; font-weight: 800; }
+
+/* ---------- Glas-Look ---------- */
+:root { --glass: rgba(255,255,255,.42); --glass-strong: rgba(255,255,255,.78); --glass-line: rgba(255,255,255,.75); --blur: blur(22px) saturate(170%); }
+body {
+  background: #DDEBE3;
+  background-image:
+    radial-gradient(circle at 8% 6%, rgba(72,170,120,.75), transparent 38%),
+    radial-gradient(circle at 95% 18%, rgba(255,170,110,.7), transparent 36%),
+    radial-gradient(circle at 20% 70%, rgba(110,180,230,.6), transparent 40%),
+    radial-gradient(circle at 90% 85%, rgba(170,140,230,.5), transparent 38%);
+  background-attachment: fixed;
+}
+.task, .sec, .ev, .empty-card {
+  background: var(--glass); border: 1px solid var(--glass-line);
+  -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
+  box-shadow: 0 8px 28px rgba(31,42,36,.08), inset 0 1px 0 rgba(255,255,255,.8);
+}
+.task.urgent { background: rgba(255,244,224,.7); border: 2px solid rgba(233,162,59,.8); }
+.task.late { background: rgba(253,232,229,.72); border: 2px solid rgba(217,72,59,.75); }
+.tab, .chip, .arr, .small-btn, .btn.secondary, .sz button, .lb {
+  background: rgba(255,255,255,.5); border-color: var(--glass-line);
+  -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
+}
+.tab.on, .chip.on { background: rgba(47,107,79,.92); color: #fff; }
+.lb.on, .sz .on { background: rgba(234,243,238,.85); border-color: var(--green); }
+.nav { background: var(--glass-strong); border-top: 1px solid var(--glass-line); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+#sheet { background: rgba(250,250,246,.82); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); border-top: 1px solid var(--glass-line); box-shadow: 0 -10px 40px rgba(0,0,0,.12); }
+#sheet-bg { background: rgba(20,30,25,.25); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+.inp { background: rgba(255,255,255,.75); }
+.hint { background: rgba(255,244,224,.7); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+.help-btn { background: rgba(255,255,255,.6); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+.fab { box-shadow: 0 10px 30px rgba(217,72,59,.4), inset 0 1px 0 rgba(255,255,255,.35); }
+.btn { box-shadow: inset 0 1px 0 rgba(255,255,255,.25); }
+#toast { background: rgba(31,42,36,.85); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }

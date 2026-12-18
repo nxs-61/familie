@@ -28,6 +28,7 @@ const L = {
     pushHint: "Damit du Erinnerungen bekommst, bitte einmal einschalten:",
     installHint: "Tipp: Im Chrome-Menü ⋮ auf „Zum Startbildschirm hinzufügen“ tippen, dann ist die App wie eine normale App da.",
     install: "Als App installieren",
+    editMember: "Person bearbeiten", nickTitle: "So sehen die anderen diese Person", nickFor: "Für", nickHint: "Leer lassen = normaler Name",
     family: "Familie", addMember: "Person hinzufügen", name: "Name", email: "E-Mail", loginLink: "Login-Link",
     linkCopied: "Link kopiert. Er gilt 24 Stunden und nur einmal.", remove: "Entfernen", logoutDevices: "Auf allen Geräten abmelden?", loggedOut: "Abgemeldet ✓",
     loginTitle: "Familie", loginText: "Gib deine E-Mail-Adresse ein. Du bekommst einen Code.",
@@ -69,6 +70,7 @@ const L = {
     pushHint: "Hatırlatma almak için lütfen bir kere aç:",
     installHint: "İpucu: Chrome menüsünde ⋮ „Ana ekrana ekle“ye dokun, uygulama normal bir uygulama gibi açılır.",
     install: "Uygulama olarak yükle",
+    editMember: "Kişiyi düzenle", nickTitle: "Diğerleri bu kişiyi böyle görür", nickFor: "İçin:", nickHint: "Boş bırak = normal isim",
     family: "Aile", addMember: "Kişi ekle", name: "İsim", email: "E-posta", loginLink: "Giriş linki",
     linkCopied: "Link kopyalandı. 24 saat ve sadece bir kez geçerli.", remove: "Kaldır", logoutDevices: "Tüm cihazlardan çıkış yapılsın mı?", loggedOut: "Çıkış yapıldı ✓",
     loginTitle: "Familie", loginText: "E-posta adresini yaz. Sana bir kod göndereceğiz.",
@@ -166,7 +168,7 @@ function connectLive() {
   ws.onclose = () => { clearInterval(pingTimer); setOnline(false); setTimeout(connectLive, wsRetry); wsRetry = Math.min(wsRetry * 2, 30000); };
 }
 async function loadUsersQuiet() { try { const me = await api("/api/me"); S.users = me.users; } catch {} }
-function setOnline(v) { if (S.online !== v) { S.online = v; render(); } }
+function setOnline(v) { S.online = v; }
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") { if (!ws || ws.readyState > 1) connectLive(); else refresh(); }
 });
@@ -176,7 +178,6 @@ function render() {
   if (!S.me) return;
   const app = $("#app");
   let html = `<div class="page">`;
-  if (!S.online) html += `<div class="offline">${t().offline}</div>`;
   if (S.view === "tasks") html += renderTasks();
   if (S.view === "cal") html += renderCalendar();
   if (S.view === "settings") html += renderSettings();
@@ -298,8 +299,8 @@ function renderSettings() {
   }
   if (me.is_admin) {
     html += `<div class="sec"><h3>${t().family}</h3>`;
-    html += S.users.map((u) => `<div class="member"><div><div class="nm">${esc(u.name)}</div><div class="em">${esc(u.email || "")} · ${u.lang === "tr" ? "🇹🇷" : "🇩🇪"}</div></div>
-      <div style="display:flex;gap:6px">${u.id !== me.id ? `<button class="small-btn" data-link="${u.id}">🔗 ${t().loginLink}</button><button class="small-btn" data-out="${u.id}">🚪</button><button class="small-btn" data-rm="${u.id}">✕</button>` : ""}</div></div>`).join("");
+    html += S.users.map((u) => `<div class="member"><div><div class="nm">${esc(u.realName || u.name)}</div><div class="em">${esc(u.email || "")} · ${u.lang === "tr" ? "🇹🇷" : "🇩🇪"}</div></div>
+      <div style="display:flex;gap:6px"><button class="small-btn" data-editu="${u.id}">✏️</button>${u.id !== me.id ? `<button class="small-btn" data-link="${u.id}">🔗 ${t().loginLink}</button><button class="small-btn" data-out="${u.id}">🚪</button><button class="small-btn" data-rm="${u.id}">✕</button>` : ""}</div></div>`).join("");
     html += `<button class="btn secondary" style="margin-top:12px" data-act="addmember">${t().addMember}</button></div>`;
   }
   html += `<div class="sec"><h3>${t().account}</h3><div class="acc">${t().loggedIn} ${esc(me.email)}<br>${t().staysLoggedIn}</div>
@@ -573,6 +574,7 @@ document.addEventListener("click", async (e) => {
     } catch { toast(t().errGeneric); }
     return;
   }
+  if (d.editu) { openEditMember(+d.editu); return; }
   if (d.out) {
     const u = S.users.find((x) => x.id === +d.out);
     if (!confirm(`${u?.name}: ${t().logoutDevices}`)) return;
@@ -606,6 +608,15 @@ document.addEventListener("click", async (e) => {
     case "install": if (deferredInstall) { deferredInstall.prompt(); deferredInstall = null; render(); } break;
     case "logout": await api("/api/auth/logout", { method: "POST" }); localStorage.removeItem("pushOk"); location.reload(); break;
     case "addmember": openMemberForm(); break;
+    case "saveedit": {
+      const nicknames = {};
+      document.querySelectorAll("[data-nick]").forEach((i) => (nicknames[i.dataset.nick] = i.value.trim()));
+      const body = { name: $("#e-name").value.trim(), lang: $("#e-lang").value, nicknames };
+      if (!body.name) return;
+      try { await api(`/api/users/${d.id}`, { method: "PATCH", body }); closeSheet(); await loadAll(); render(); toast(t().saved); }
+      catch { toast(t().errGeneric); }
+      break;
+    }
     case "savemember": {
       const name = $("#m-name").value.trim(), email = $("#m-email").value.trim(), lang = $("#m-lang").value;
       if (!name || !email.includes("@")) return;
@@ -615,6 +626,18 @@ document.addEventListener("click", async (e) => {
     }
   }
 });
+
+function openEditMember(id) {
+  const u = S.users.find((x) => x.id === id);
+  if (!u) return;
+  const others = S.users.filter((x) => x.id !== id);
+  openSheet(`<h2>${t().editMember}</h2>
+    <div class="fl">${t().name}</div><input class="inp" id="e-name" value="${esc(u.realName || u.name)}">
+    <div class="fl">${t().language}</div><select class="inp" id="e-lang"><option value="tr" ${u.lang === "tr" ? "selected" : ""}>🇹🇷 Türkçe</option><option value="de" ${u.lang === "de" ? "selected" : ""}>🇩🇪 Deutsch</option></select>
+    ${others.length ? `<div class="fl">${t().nickTitle}</div><div class="acc" style="margin:-4px 4px 10px">${t().nickHint}</div>
+      ${others.map((o) => `<div class="fl" style="font-size:.95rem">${t().nickFor} ${esc(o.realName || o.name)}</div><input class="inp" data-nick="${o.id}" placeholder="${esc(u.realName || u.name)}" value="${esc((u.nicknames || {})[o.id] || "")}">`).join("")}` : ""}
+    <button class="btn" data-act="saveedit" data-id="${id}">${t().save}</button><button class="btn secondary" data-act="close">${t().cancel}</button>`);
+}
 
 function openMemberForm() {
   openSheet(`<h2>${t().addMember}</h2>
@@ -679,4 +702,9 @@ async function start() {
 }
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");
+// Kein Zoomen (Doppeltipp / zwei Finger)
+document.addEventListener("gesturestart", (e) => e.preventDefault());
+document.addEventListener("touchmove", (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+let lastTouch = 0;
+document.addEventListener("touchend", (e) => { const now = Date.now(); if (now - lastTouch < 300 && !e.target.closest("input, textarea")) e.preventDefault(); lastTouch = now; }, { passive: false });
 start();
