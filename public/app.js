@@ -29,7 +29,7 @@ const L = {
     installHint: "Tipp: Im Chrome-Menü ⋮ auf „Zum Startbildschirm hinzufügen“ tippen, dann ist die App wie eine normale App da.",
     install: "Als App installieren",
     family: "Familie", addMember: "Person hinzufügen", name: "Name", email: "E-Mail", loginLink: "Login-Link",
-    linkCopied: "Link kopiert. Schick ihn per WhatsApp, er gilt 7 Tage.", remove: "Entfernen",
+    linkCopied: "Link kopiert. Er gilt 24 Stunden und nur einmal.", remove: "Entfernen", logoutDevices: "Auf allen Geräten abmelden?", loggedOut: "Abgemeldet ✓",
     loginTitle: "Familie", loginText: "Gib deine E-Mail-Adresse ein. Du bekommst einen Code.",
     sendCode: "Code schicken", codeText: "Wir haben dir einen Code per E-Mail geschickt.", code: "Code",
     login: "Anmelden", back: "Zurück",
@@ -67,7 +67,7 @@ const L = {
     installHint: "İpucu: Chrome menüsünde ⋮ „Ana ekrana ekle“ye dokun, uygulama normal bir uygulama gibi açılır.",
     install: "Uygulama olarak yükle",
     family: "Aile", addMember: "Kişi ekle", name: "İsim", email: "E-posta", loginLink: "Giriş linki",
-    linkCopied: "Link kopyalandı. WhatsApp ile gönder, 7 gün geçerli.", remove: "Kaldır",
+    linkCopied: "Link kopyalandı. 24 saat ve sadece bir kez geçerli.", remove: "Kaldır", logoutDevices: "Tüm cihazlardan çıkış yapılsın mı?", loggedOut: "Çıkış yapıldı ✓",
     loginTitle: "Familie", loginText: "E-posta adresini yaz. Sana bir kod göndereceğiz.",
     sendCode: "Kod gönder", codeText: "E-posta ile bir kod gönderdik.", code: "Kod",
     login: "Giriş yap", back: "Geri",
@@ -291,7 +291,7 @@ function renderSettings() {
   if (me.is_admin) {
     html += `<div class="sec"><h3>${t().family}</h3>`;
     html += S.users.map((u) => `<div class="member"><div><div class="nm">${esc(u.name)}</div><div class="em">${esc(u.email || "")} · ${u.lang === "tr" ? "🇹🇷" : "🇩🇪"}</div></div>
-      <div style="display:flex;gap:6px">${u.id !== me.id ? `<button class="small-btn" data-link="${u.id}">🔗 ${t().loginLink}</button><button class="small-btn" data-rm="${u.id}">✕</button>` : ""}</div></div>`).join("");
+      <div style="display:flex;gap:6px">${u.id !== me.id ? `<button class="small-btn" data-link="${u.id}">🔗 ${t().loginLink}</button><button class="small-btn" data-out="${u.id}">🚪</button><button class="small-btn" data-rm="${u.id}">✕</button>` : ""}</div></div>`).join("");
     html += `<button class="btn secondary" style="margin-top:12px" data-act="addmember">${t().addMember}</button></div>`;
   }
   html += `<div class="sec"><h3>${t().account}</h3><div class="acc">${t().loggedIn} ${esc(me.email)}<br>${t().staysLoggedIn}</div>
@@ -540,6 +540,12 @@ document.addEventListener("click", async (e) => {
       if (navigator.share) { try { await navigator.share({ title: "Familie", text: `Familie – ${u?.name}`, url }); return; } catch {} }
       await navigator.clipboard.writeText(url); toast(t().linkCopied);
     } catch { toast(t().errGeneric); }
+    return;
+  }
+  if (d.out) {
+    const u = S.users.find((x) => x.id === +d.out);
+    if (!confirm(`${u?.name}: ${t().logoutDevices}`)) return;
+    try { await api(`/api/users/${d.out}/logout`, { method: "POST" }); toast(t().loggedOut); } catch { toast(t().errGeneric); }
     return;
   }
   if (d.rm) {

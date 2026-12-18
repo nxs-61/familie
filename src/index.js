@@ -396,15 +396,28 @@ async function handleApi(request, env, ctx, url) {
     return json({ ok: true });
   }
 
-  const userMatch = path.match(/^\/api\/users\/(\d+)(\/link)?$/);
+  const userMatch = path.match(/^\/api\/users\/(\d+)(\/link|\/logout)?$/);
   if (userMatch) {
     if (!me.is_admin) return json({ error: "forbidden" }, 403);
     const id = +userMatch[1];
-    if (userMatch[2] && method === "POST") {
+    if (userMatch[2] === "/logout" && method === "POST") {
+      await env.DB.batch([
+        env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(id),
+        env.DB.prepare("DELETE FROM login_links WHERE user_id = ?").bind(id),
+      ]);
+      return json({ ok: true });
+    }
+    if (userMatch[2] === "/link" && method === "POST") {
+      // Nur der neueste Link gilt, 24 Stunden, einmalig
       const token = randomToken(24);
-      await env.DB.prepare("INSERT INTO login_links (token_hash, user_id, expires_at) VALUES (?, ?, ?)")
-        .bind(await sha256(token), id, Date.now() + 7 * 24 * 3600 * 1000)
-        .run();
+      await env.DB.batch([
+        env.DB.prepare("DELETE FROM login_links WHERE user_id = ?").bind(id),
+        env.DB.prepare("INSERT INTO login_links (token_hash, user_id, expires_at) VALUES (?, ?, ?)").bind(
+          await sha256(token),
+          id,
+          Date.now() + 24 * 3600 * 1000
+        ),
+      ]);
       return json({ url: `${url.origin}/#login=${token}` });
     }
     if (method === "PATCH") {
