@@ -28,7 +28,7 @@ const L = {
     pushHint: "Damit du Erinnerungen bekommst, bitte einmal einschalten:",
     installHint: "Tipp: Im Chrome-Menü ⋮ auf „Zum Startbildschirm hinzufügen“ tippen, dann ist die App wie eine normale App da.",
     install: "Als App installieren",
-    editMember: "Person bearbeiten", nickTitle: "So sehen die anderen diese Person", nickFor: "Für", nickHint: "Leer lassen = normaler Name",
+    editMember: "Person bearbeiten", phone: "Telefonnummer", call: "anrufen", orCall: "Oder direkt anrufen:", nickTitle: "So sehen die anderen diese Person", nickFor: "Für", nickHint: "Leer lassen = normaler Name",
     family: "Familie", addMember: "Person hinzufügen", name: "Name", email: "E-Mail", loginLink: "Login-Link",
     linkCopied: "Link kopiert. Er gilt 24 Stunden und nur einmal.", remove: "Entfernen", logoutDevices: "Auf allen Geräten abmelden?", loggedOut: "Abgemeldet ✓",
     loginTitle: "Familie", loginText: "Gib deine E-Mail-Adresse ein. Du bekommst einen Code.",
@@ -70,7 +70,7 @@ const L = {
     pushHint: "Hatırlatma almak için lütfen bir kere aç:",
     installHint: "İpucu: Chrome menüsünde ⋮ „Ana ekrana ekle“ye dokun, uygulama normal bir uygulama gibi açılır.",
     install: "Uygulama olarak yükle",
-    editMember: "Kişiyi düzenle", nickTitle: "Diğerleri bu kişiyi böyle görür", nickFor: "İçin:", nickHint: "Boş bırak = normal isim",
+    editMember: "Kişiyi düzenle", phone: "Telefon numarası", call: "ara", orCall: "Veya hemen ara:", nickTitle: "Diğerleri bu kişiyi böyle görür", nickFor: "İçin:", nickHint: "Boş bırak = normal isim",
     family: "Aile", addMember: "Kişi ekle", name: "İsim", email: "E-posta", loginLink: "Giriş linki",
     linkCopied: "Link kopyalandı. 24 saat ve sadece bir kez geçerli.", remove: "Kaldır", logoutDevices: "Tüm cihazlardan çıkış yapılsın mı?", loggedOut: "Çıkış yapıldı ✓",
     loginTitle: "Familie", loginText: "E-posta adresini yaz. Sana bir kod göndereceğiz.",
@@ -183,7 +183,7 @@ function render() {
   if (S.view === "settings") html += renderSettings();
   html += `</div>`;
   if (S.view !== "settings") html += `<button class="fab" data-act="new">${t().give}</button>`;
-  html += `<nav class="nav">
+  html += `<div class="fade-bottom"></div><nav class="nav">
     <button class="ni ${S.view === "tasks" ? "on" : ""}" data-view="tasks"><span class="ic">✅</span>${t().tasks}</button>
     <button class="ni ${S.view === "cal" ? "on" : ""}" data-view="cal"><span class="ic">📅</span>${t().calendar}</button>
     <button class="ni ${S.view === "settings" ? "on" : ""}" data-view="settings"><span class="ic">⚙️</span>${t().settings}</button>
@@ -593,7 +593,10 @@ document.addEventListener("click", async (e) => {
     case "rmphoto": form.title = $("#f-title").value; form.photo_id = null; form.photoUrl = null; renderForm(); break;
     case "help":
       openSheet(`<div class="detail-title">${t().helpTitle}</div><div class="detail-meta">${t().helpText}</div>
-        <button class="btn help-yes" data-act="helpgo">${t().helpYes}</button><button class="btn secondary" data-act="close">${t().cancel}</button>`);
+        <button class="btn help-yes" data-act="helpgo">${t().helpYes}</button>
+        ${S.users.some((u) => u.id !== S.me.id && u.phone) ? `<div class="fl" style="margin-top:18px">${t().orCall}</div>` + S.users.filter((u) => u.id !== S.me.id && u.phone).map((u) =>
+          `<a class="btn call-btn" href="tel:${esc(u.phone.replace(/\s/g, ""))}">📞 ${esc(u.name)} ${t().call}<span class="num">${esc(u.phone)}</span></a>`).join("") : ""}
+        <button class="btn secondary" data-act="close">${t().cancel}</button>`);
       break;
     case "helpgo":
       closeSheet();
@@ -611,7 +614,7 @@ document.addEventListener("click", async (e) => {
     case "saveedit": {
       const nicknames = {};
       document.querySelectorAll("[data-nick]").forEach((i) => (nicknames[i.dataset.nick] = i.value.trim()));
-      const body = { name: $("#e-name").value.trim(), lang: $("#e-lang").value, nicknames };
+      const body = { name: $("#e-name").value.trim(), lang: $("#e-lang").value, phone: $("#e-phone").value.trim(), nicknames };
       if (!body.name) return;
       try { await api(`/api/users/${d.id}`, { method: "PATCH", body }); closeSheet(); await loadAll(); render(); toast(t().saved); }
       catch { toast(t().errGeneric); }
@@ -633,6 +636,7 @@ function openEditMember(id) {
   const others = S.users.filter((x) => x.id !== id);
   openSheet(`<h2>${t().editMember}</h2>
     <div class="fl">${t().name}</div><input class="inp" id="e-name" value="${esc(u.realName || u.name)}">
+    <div class="fl">${t().phone}</div><input class="inp" id="e-phone" type="tel" inputmode="tel" value="${esc(u.phone || "")}" placeholder="0176 …">
     <div class="fl">${t().language}</div><select class="inp" id="e-lang"><option value="tr" ${u.lang === "tr" ? "selected" : ""}>🇹🇷 Türkçe</option><option value="de" ${u.lang === "de" ? "selected" : ""}>🇩🇪 Deutsch</option></select>
     ${others.length ? `<div class="fl">${t().nickTitle}</div><div class="acc" style="margin:-4px 4px 10px">${t().nickHint}</div>
       ${others.map((o) => `<div class="fl" style="font-size:.95rem">${t().nickFor} ${esc(o.realName || o.name)}</div><input class="inp" data-nick="${o.id}" placeholder="${esc(u.realName || u.name)}" value="${esc((u.nicknames || {})[o.id] || "")}">`).join("")}` : ""}

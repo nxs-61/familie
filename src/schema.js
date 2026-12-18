@@ -68,4 +68,4 @@ export const SCHEMA = [
 ];
 
 // Spalten, die später dazukamen (Fehler "duplicate column" wird ignoriert)
-export const ALTERS = ["ALTER TABLE tasks ADD COLUMN photo_id INTEGER"];
+export const ALTERS = ["ALTER TABLE tasks ADD COLUMN photo_id INTEGER", "ALTER TABLE users ADD COLUMN phone TEXT"];

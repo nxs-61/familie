@@ -271,6 +271,7 @@ async function handleApi(request, env, ctx, url) {
       users: users.results.map((u) => ({
         id: u.id,
         name: mine[u.id] || u.name,
+        phone: u.phone || "",
         ...(me.is_admin
           ? {
               realName: u.name,
@@ -513,11 +514,13 @@ async function handleApi(request, env, ctx, url) {
       const b = await request.json();
       const u = await env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(id).first();
       if (!u) return json({ error: "notfound" }, 404);
-      await env.DB.prepare("UPDATE users SET name = ?, email = ?, lang = ? WHERE id = ?")
+      const phone = b.phone !== undefined ? String(b.phone).replace(/[^\d+ ]/g, "").trim().slice(0, 25) : u.phone;
+      await env.DB.prepare("UPDATE users SET name = ?, email = ?, lang = ?, phone = ? WHERE id = ?")
         .bind(
           String(b.name || u.name).trim().slice(0, 40),
           String(b.email || u.email).trim().toLowerCase(),
           b.lang === "tr" ? "tr" : b.lang === "de" ? "de" : u.lang,
+          phone || null,
           id
         )
         .run();
