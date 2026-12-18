@@ -1,0 +1,40 @@
+name = "familie"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+routes = [{ pattern = "family.kilic.one", custom_domain = true }]
+
+[assets]
+directory = "public"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "familie"
+database_id = "REPLACE_WITH_D1_ID"
+
+[[durable_objects.bindings]]
+name = "LIVE"
+class_name = "LiveHub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["LiveHub"]
+
+[ai]
+binding = "AI"
+
+[[send_email]]
+name = "EMAIL"
+
+[triggers]
+crons = ["*/5 * * * *"]
+
+[vars]
+MAIL_FROM = "familie@kilic.one"
+ADMIN_NAME = "Hasan"
+
+[observability]
+enabled = true
