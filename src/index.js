@@ -1,4 +1,4 @@
-import { SCHEMA } from "./schema.js";
+import { SCHEMA, ALTERS } from "./schema.js";
 import { getVapid, sendPush, b64url } from "./push.js";
 
 const TZ = "Europe/Berlin";
@@ -16,6 +16,9 @@ const T = {
     mailSubject: "Dein Anmeldecode für Familie",
     mailBody: (code) => `Dein Code lautet: ${code}\n\nEr ist 15 Minuten gültig.`,
     test: "Benachrichtigungen funktionieren 👍",
+    help: (who) => `🆘 ${who} braucht Hilfe!`,
+    helpBody: "Bitte schnell melden oder anrufen.",
+    photo: "📷 mit Foto",
   },
   tr: {
     newTask: (from) => `${from} sana yeni bir görev verdi`,
@@ -26,6 +29,9 @@ const T = {
     mailSubject: "Familie giriş kodun",
     mailBody: (code) => `Kodun: ${code}\n\n15 dakika geçerlidir.`,
     test: "Bildirimler çalışıyor 👍",
+    help: (who) => `🆘 ${who} yardım istiyor!`,
+    helpBody: "Lütfen hemen ara veya yaz.",
+    photo: "📷 fotoğraflı",
   },
 };
 const tr = (lang) => T[lang] || T.de;
@@ -35,6 +41,11 @@ let schemaReady = false;
 async function ensureSchema(env) {
   if (schemaReady) return;
   await env.DB.batch(SCHEMA.map((s) => env.DB.prepare(s)));
+  for (const a of ALTERS) {
+    try {
+      await env.DB.prepare(a).run();
+    } catch {}
+  }
   schemaReady = true;
 }
 
@@ -281,6 +292,7 @@ async function handleApi(request, env, ctx, url) {
     const title = String(b.title || "").trim().slice(0, 300);
     if (!title || !isDate(b.due_date)) return json({ error: "input" }, 400);
     const time = isTime(b.due_time) ? b.due_time : null;
+    const photoId = Number.isInteger(b.photo_id) ? b.photo_id : null;
     const ids = Array.isArray(b.assignees) ? b.assignees.map(Number) : [];
     const valid = await env.DB.prepare("SELECT * FROM users").all();
     const targets = valid.results.filter((u) => ids.includes(u.id));
@@ -289,8 +301,8 @@ async function handleApi(request, env, ctx, url) {
     await env.DB.batch(
       targets.map((u) =>
         env.DB.prepare(
-          "INSERT INTO tasks (title, due_date, due_time, assignee_id, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)"
-        ).bind(title, b.due_date, time, u.id, me.id, now, now)
+          "INSERT INTO tasks (title, due_date, due_time, assignee_id, created_by, created_at, updated_at, photo_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+        ).bind(title, b.due_date, time, u.id, me.id, now, now, photoId)
       )
     );
     ctx.waitUntil(broadcast(env));
@@ -298,7 +310,13 @@ async function handleApi(request, env, ctx, url) {
       Promise.all(
         targets
           .filter((u) => u.id !== me.id)
-          .map((u) => pushToUser(env, u.id, { title: tr(u.lang).newTask(me.name), body: title, tag: "new" }))
+          .map((u) =>
+            pushToUser(env, u.id, {
+              title: tr(u.lang).newTask(me.name),
+              body: photoId ? `${title} · ${tr(u.lang).photo}` : title,
+              tag: "new",
+            })
+          )
       )
     );
     return json({ ok: true });
@@ -345,9 +363,50 @@ async function handleApi(request, env, ctx, url) {
         env.DB.prepare("DELETE FROM tasks WHERE id = ?").bind(task.id),
         env.DB.prepare("DELETE FROM reminders_sent WHERE task_id = ?").bind(task.id),
       ]);
+      if (task.photo_id)
+        await env.DB.prepare(
+          "DELETE FROM photos WHERE id = ? AND NOT EXISTS (SELECT 1 FROM tasks WHERE photo_id = ?)"
+        )
+          .bind(task.photo_id, task.photo_id)
+          .run();
       ctx.waitUntil(broadcast(env));
       return json({ ok: true });
     }
+  }
+
+  // --- Fotos (verkleinert im Browser, in D1 gespeichert) ---
+  if (path === "/api/photos" && method === "POST") {
+    const mime = request.headers.get("Content-Type") || "";
+    if (!/^image\/(jpeg|png|webp)$/.test(mime)) return json({ error: "type" }, 400);
+    const buf = await request.arrayBuffer();
+    if (!buf.byteLength || buf.byteLength > 1.5 * 1024 * 1024) return json({ error: "size" }, 400);
+    const res = await env.DB.prepare("INSERT INTO photos (data, mime, created_by, created_at) VALUES (?, ?, ?, ?)")
+      .bind(buf, mime, me.id, Date.now())
+      .run();
+    return json({ id: res.meta.last_row_id });
+  }
+  const photoMatch = path.match(/^\/api\/photos\/(\d+)$/);
+  if (photoMatch && method === "GET") {
+    const row = await env.DB.prepare("SELECT data, mime FROM photos WHERE id = ?").bind(+photoMatch[1]).first();
+    if (!row) return json({ error: "notfound" }, 404);
+    return new Response(new Uint8Array(row.data), {
+      headers: { "Content-Type": row.mime, "Cache-Control": "private, max-age=31536000, immutable" },
+    });
+  }
+
+  // --- Hilfe-Knopf: sofort Push an alle anderen ---
+  if (path === "/api/help" && method === "POST") {
+    const key = `help_${me.id}`;
+    const last = await env.DB.prepare("SELECT value FROM kv WHERE key = ?").bind(key).first();
+    if (last && Date.now() - +last.value < 60 * 1000) return json({ ok: true, throttled: true, sent: 0 });
+    await env.DB.prepare("INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)").bind(key, String(Date.now())).run();
+    const others = await env.DB.prepare("SELECT * FROM users WHERE id != ?").bind(me.id).all();
+    const counts = await Promise.all(
+      others.results.map((u) =>
+        pushToUser(env, u.id, { title: tr(u.lang).help(me.name), body: tr(u.lang).helpBody, tag: `help${me.id}`, urgent: true })
+      )
+    );
+    return json({ ok: true, sent: counts.reduce((a, b) => a + b, 0) });
   }
 
   // --- Push-Abos ---

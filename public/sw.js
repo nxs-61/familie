@@ -1,5 +1,5 @@
 // Service Worker: Offline-Cache für die App-Hülle + Push-Benachrichtigungen
-const CACHE = "familie-v1";
+const CACHE = "familie-v2";
 const SHELL = ["/", "/index.html", "/app.js", "/style.css", "/manifest.webmanifest", "/icons/icon-192.png"];
 
 self.addEventListener("install", (e) => {
@@ -35,7 +35,8 @@ self.addEventListener("push", (e) => {
       badge: "/icons/badge-96.png",
       tag: data.tag,
       renotify: true,
-      vibrate: [200, 100, 200],
+      requireInteraction: !!data.urgent,
+      vibrate: data.urgent ? [500, 200, 500, 200, 500] : [200, 100, 200],
       data: { url: "/" },
     })
   );

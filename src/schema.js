@@ -51,5 +51,15 @@ export const SCHEMA = [
     kind TEXT NOT NULL,
     PRIMARY KEY (task_id, kind)
   )`,
+  `CREATE TABLE IF NOT EXISTS photos (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    data BLOB NOT NULL,
+    mime TEXT NOT NULL,
+    created_by INTEGER NOT NULL,
+    created_at INTEGER NOT NULL
+  )`,
   `CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
 ];
+
+// Spalten, die später dazukamen (Fehler "duplicate column" wird ignoriert)
+export const ALTERS = ["ALTER TABLE tasks ADD COLUMN photo_id INTEGER"];

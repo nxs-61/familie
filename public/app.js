@@ -37,6 +37,9 @@ const L = {
     errGeneric: "Etwas ist schiefgelaufen. Bitte nochmal versuchen.", errLink: "Der Link ist abgelaufen.",
     saved: "Gespeichert ✓", sent: "Gesendet ✓", offline: "Keine Verbindung", testSent: "Test gesendet",
     oclock: "Uhr", allDay: "ganztägig",
+    addPhoto: "📷 Foto hinzufügen", photoUploading: "Foto wird hochgeladen …", photo: "Foto",
+    helpBtn: "🆘 Ich brauche Hilfe", helpTitle: "Hilfe holen?", helpText: "Alle anderen in der Familie bekommen sofort eine Nachricht.",
+    helpYes: "🆘 Ja, Hilfe holen", helpSent: "Alle wurden benachrichtigt ✓", helpNone: "Niemand hat Benachrichtigungen an. Bitte anrufen!",
     weekdays: ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"],
     speechWords: { today: ["heute"], tomorrow: ["morgen"], dayAfter: ["übermorgen"], days: ["montag", "dienstag", "mittwoch", "donnerstag", "freitag", "samstag", "sonntag"] },
   },
@@ -75,6 +78,9 @@ const L = {
     errGeneric: "Bir hata oldu. Lütfen tekrar dene.", errLink: "Linkin süresi dolmuş.",
     saved: "Kaydedildi ✓", sent: "Gönderildi ✓", offline: "Bağlantı yok", testSent: "Test gönderildi",
     oclock: "", allDay: "tüm gün",
+    addPhoto: "📷 Fotoğraf ekle", photoUploading: "Fotoğraf yükleniyor …", photo: "Fotoğraf",
+    helpBtn: "🆘 Yardıma ihtiyacım var", helpTitle: "Yardım çağrılsın mı?", helpText: "Ailedeki herkese hemen bildirim gider.",
+    helpYes: "🆘 Evet, yardım çağır", helpSent: "Herkese haber verildi ✓", helpNone: "Kimsenin bildirimi açık değil. Lütfen telefon et!",
     weekdays: ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"],
     speechWords: { today: ["bugün"], tomorrow: ["yarın"], dayAfter: ["öbür gün", "ertesi gün"], days: ["pazartesi", "salı", "çarşamba", "perşembe", "cuma", "cumartesi", "pazar"] },
   },
@@ -188,6 +194,7 @@ function taskCard(task, showAssignee) {
   const late = !task.done_at && task.due_date < S.today;
   const urgent = !task.done_at && task.due_date === S.today;
   const parts = [`<b>${esc(dueLabel(task))}</b>`];
+  if (task.photo_id) parts.push("📷");
   if (showAssignee || task.assignee_id !== S.me.id) parts.push(`${t().forWho} <span class="who-tag">${esc(userName(task.assignee_id))}</span>`);
   if (task.created_by !== task.assignee_id) parts.push(task.created_by === S.me.id ? t().byMe : `${t().from} ${esc(userName(task.created_by))}`);
   return `<div class="task ${task.done_at ? "done" : ""} ${late ? "late" : urgent ? "urgent" : ""}">
@@ -201,6 +208,7 @@ function renderTasks() {
   const greet = t().hello[hour < 11 ? 0 : hour < 18 ? 1 : 2];
   let html = `<div class="hello">${greet} ${esc(S.me.name)} 👋</div><div class="date">${fmtDate(S.today)}</div>`;
   html += pushHintHtml();
+  html += `<button class="help-btn" data-act="help">${t().helpBtn}</button>`;
   html += `<div class="tabs">
     <button class="tab ${S.tab === "today" ? "on" : ""}" data-tab="today">${t().today}</button>
     <button class="tab ${S.tab === "week" ? "on" : ""}" data-tab="week">${t().week}</button>
@@ -321,6 +329,7 @@ function openDetail(id) {
   openSheet(`<div class="detail-title">${esc(task.title)}</div>
     <div class="detail-meta">📅 ${fmtDate(task.due_date)} · ${time}<br>👤 ${t().forWho} ${esc(userName(task.assignee_id))} · ${task.created_by === S.me.id ? t().byMe : `${t().from} ${esc(userName(task.created_by))}`}
     ${task.done_at ? `<br>✅ ${t().doneAt} ${new Date(task.done_at).toLocaleString(t().locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : ""}</div>
+    ${task.photo_id ? `<a href="/api/photos/${task.photo_id}" target="_blank"><img class="photo" src="/api/photos/${task.photo_id}" alt=""></a>` : ""}
     <button class="btn ${task.done_at ? "secondary" : ""}" data-toggle="${task.id}">${task.done_at ? t().markUndone : t().markDone}</button>
     ${canEdit ? `<div class="row2" style="margin-top:8px"><button class="btn secondary" data-edit="${task.id}">✏️ ${t().edit}</button><button class="btn danger" data-del="${task.id}">🗑 ${t().del}</button></div>` : ""}`);
 }
@@ -330,7 +339,7 @@ let form = null;
 function openForm(task) {
   form = task
     ? { id: task.id, title: task.title, date: task.due_date, time: task.due_time || "", assignees: [task.assignee_id] }
-    : { id: null, title: "", date: S.calDate || S.today, time: "", assignees: [S.me.id] };
+    : { id: null, title: "", date: S.calDate || S.today, time: "", assignees: [S.me.id], photo_id: null, photoUrl: null, uploading: false };
   S.calDate = null;
   renderForm();
 }
@@ -345,6 +354,8 @@ function renderForm() {
     <textarea class="inp" id="f-title" rows="2" placeholder="${esc(t().whatPh)}">${esc(f.title)}</textarea>
     <div class="mic-wrap"><button class="mic" id="mic" aria-label="mic"><svg viewBox="0 0 24 24" fill="#fff"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg></button><div class="mict" id="mict">${t().speak}</div></div>
     ${f.id ? "" : `<div class="fl">${t().forWhom}</div><div class="chips">${people}${S.users.length > 1 ? `<button class="chip ${allOn ? "on" : ""}" data-who="all">${t().everyone}</button>` : ""}</div>`}
+    ${f.id ? "" : f.photoUrl ? `<div class="photo-wrap"><img class="photo" src="${f.photoUrl}" alt=""><button class="photo-x" data-act="rmphoto">✕</button>${f.uploading ? `<div class="mict">${t().photoUploading}</div>` : ""}</div>`
+      : `<label class="btn secondary" style="margin:0 0 18px">${t().addPhoto}<input type="file" id="f-photo" accept="image/*" hidden></label>`}
     <div class="fl">${t().when}</div>
     <div class="chips">${dates.map(([d, l]) => `<button class="chip ${f.date === d ? "on" : ""}" data-date="${d}">${l}</button>`).join("")}
       <label class="chip ${isQuick ? "" : "on"}">📅 <input type="date" id="f-date" value="${f.date}"></label></div>
@@ -357,6 +368,25 @@ function renderForm() {
   $("#f-date").addEventListener("change", (e) => { if (e.target.value) { form.date = e.target.value; renderForm(); } });
   $("#f-time").addEventListener("change", (e) => { form.time = e.target.value; renderForm(); });
   $("#mic").addEventListener("click", toggleSpeech);
+  $("#f-photo")?.addEventListener("change", (e) => e.target.files[0] && addPhoto(e.target.files[0]));
+}
+
+// Foto verkleinern (max. 1600 px, JPEG) und hochladen
+async function addPhoto(file) {
+  form.title = $("#f-title").value;
+  try {
+    const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
+    const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement("canvas");
+    c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    const blob = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.8));
+    form.photoUrl = URL.createObjectURL(blob); form.uploading = true; renderForm();
+    const res = await fetch("/api/photos", { method: "POST", headers: { "Content-Type": "image/jpeg" }, body: blob });
+    if (!res.ok) throw new Error("upload");
+    form.photo_id = (await res.json()).id;
+  } catch (e) { console.error(e); form.photoUrl = null; form.photo_id = null; toast(t().errGeneric); }
+  form.uploading = false; renderForm();
 }
 
 async function submitForm() {
@@ -364,10 +394,11 @@ async function submitForm() {
   f.title = $("#f-title").value.trim();
   if (!f.title) { $("#f-title").focus(); return; }
   if (!f.assignees.length) { toast(t().forWhom); return; }
+  if (f.uploading) { toast(t().photoUploading); return; }
   const btn = $("#f-send"); btn.disabled = true;
   try {
     if (f.id) await api(`/api/tasks/${f.id}`, { method: "PATCH", body: { title: f.title, due_date: f.date, due_time: f.time || null } });
-    else await api("/api/tasks", { method: "POST", body: { title: f.title, due_date: f.date, due_time: f.time || null, assignees: f.assignees } });
+    else await api("/api/tasks", { method: "POST", body: { title: f.title, due_date: f.date, due_time: f.time || null, assignees: f.assignees, photo_id: f.photo_id } });
     closeSheet();
     toast(f.id ? t().saved : t().sent);
     refresh();
@@ -557,6 +588,16 @@ document.addEventListener("click", async (e) => {
 
   switch (d.act) {
     case "new": openForm(null); break;
+    case "rmphoto": form.title = $("#f-title").value; form.photo_id = null; form.photoUrl = null; renderForm(); break;
+    case "help":
+      openSheet(`<div class="detail-title">${t().helpTitle}</div><div class="detail-meta">${t().helpText}</div>
+        <button class="btn help-yes" data-act="helpgo">${t().helpYes}</button><button class="btn secondary" data-act="close">${t().cancel}</button>`);
+      break;
+    case "helpgo":
+      closeSheet();
+      try { const r = await api("/api/help", { method: "POST" }); if (navigator.vibrate) navigator.vibrate(80); toast(r.sent || r.throttled ? t().helpSent : t().helpNone); }
+      catch { toast(t().errGeneric); }
+      break;
     case "close": closeSheet(); break;
     case "push": enablePush(); break;
     case "pushtest":
