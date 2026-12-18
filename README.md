@@ -20,3 +20,9 @@ Ein Cloudflare Worker (`src/index.js`) mit
 5. In der App unter Einstellungen → Familie die Eltern hinzufügen. Per „Login-Link“ können sie sich auch ohne E-Mail-Code anmelden.
 
 Sitzungen laufen nicht ab (Cookie 10 Jahre).
+
+## Weitere Funktionen
+- Fotos an Aufgaben (im Browser verkleinert, in D1 gespeichert)
+- 🆘 Hilfe-Knopf: Push an alle anderen + Anruf-Knöpfe (Telefonnummern pflegt der Admin über ✏️)
+- Spitznamen pro Person: der Admin legt fest, wie jemand für die anderen heißt
+- Login-Links: einmalig, 24 Stunden gültig; 🚪 meldet eine Person auf allen Geräten ab
