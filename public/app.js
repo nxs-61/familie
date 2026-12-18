@@ -174,21 +174,38 @@ document.addEventListener("visibilitychange", () => {
 });
 
 // ---------------- Rendering ----------------
+const VIEWS = ["tasks", "cal", "settings"];
+let lastView = null, lastIdx = 0;
 function render() {
   if (!S.me) return;
   const app = $("#app");
-  let html = `<div class="page">`;
+  const idx = VIEWS.indexOf(S.view);
+  const changed = lastView !== S.view;
+  const dir = lastView === null ? "start" : idx > lastIdx ? "right" : "left";
+  let html = `<div class="page ${changed ? "anim anim-" + dir : ""}">`;
   if (S.view === "tasks") html += renderTasks();
   if (S.view === "cal") html += renderCalendar();
   if (S.view === "settings") html += renderSettings();
   html += `</div>`;
   if (S.view !== "settings") html += `<button class="fab" data-act="new">${t().give}</button>`;
-  html += `<div class="fade-bottom"></div><nav class="nav">
+  html += `<div class="fade-bottom"></div><nav class="nav ${lastView === null ? "nav-in" : ""}"><span class="nav-pill" style="transform:translateX(${(changed ? lastIdx : idx) * 100}%)"></span>
     <button class="ni ${S.view === "tasks" ? "on" : ""}" data-view="tasks"><span class="ic">✅</span>${t().tasks}</button>
     <button class="ni ${S.view === "cal" ? "on" : ""}" data-view="cal"><span class="ic">📅</span>${t().calendar}</button>
     <button class="ni ${S.view === "settings" ? "on" : ""}" data-view="settings"><span class="ic">⚙️</span>${t().settings}</button>
   </nav>`;
   app.innerHTML = html;
+  if (changed) {
+    const pill = $(".nav-pill");
+    requestAnimationFrame(() => requestAnimationFrame(() => { if (pill) pill.style.transform = `translateX(${idx * 100}%)`; }));
+  }
+  lastView = S.view; lastIdx = idx;
+  hideSplash();
+}
+let splashStart = Date.now();
+function hideSplash() {
+  const sp = $("#splash");
+  if (!sp || sp.classList.contains("out")) return;
+  setTimeout(() => { sp.classList.add("out"); setTimeout(() => sp.remove(), 600); }, Math.max(0, 900 - (Date.now() - splashStart)));
 }
 
 function taskCard(task, showAssignee) {
@@ -319,6 +336,8 @@ function closeSheet() {
   $("#sheet").classList.add("hidden");
   $("#sheet-bg").classList.add("hidden");
   $("#sheet").innerHTML = "";
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  resetViewport();
 }
 $("#sheet-bg").addEventListener("click", closeSheet);
 
@@ -518,7 +537,7 @@ document.addEventListener("click", async (e) => {
   if (!el) return;
   const d = el.dataset;
 
-  if (d.view) { S.view = d.view; render(); window.scrollTo(0, 0); return; }
+  if (d.view) { S.view = d.view; render(); $("#app").scrollTop = 0; return; }
   if (d.tab) { S.tab = d.tab; render(); return; }
   if (d.open) { openDetail(+d.open); return; }
   if (d.month) {
@@ -654,6 +673,7 @@ function openMemberForm() {
 // ---------------- Login ----------------
 function renderLogin(step = "email", email = "", error = "") {
   const app = $("#app");
+  hideSplash();
   if (step === "email") {
     app.innerHTML = `<div class="login"><div class="logo">🏡</div><h2>${t().loginTitle}</h2>
       <div class="date">${t().loginText}</div>
@@ -699,13 +719,20 @@ async function start() {
     catch { toast(t().errLink); }
   }
   try { await loadAll(); }
-  catch (e) { if (e.status === 401) return renderLogin(); $("#app").innerHTML = `<div class="login"><div class="empty">${t().offline}<br><br><button class="btn" onclick="location.reload()">↻</button></div></div>`; return; }
+  catch (e) { if (e.status === 401) return renderLogin(); hideSplash(); $("#app").innerHTML = `<div class="login"><div class="empty">${t().offline}<br><br><button class="btn" onclick="location.reload()">↻</button></div></div>`; return; }
   render();
   connectLive();
   resyncPush();
 }
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");
+// iPhone: nach dem Schließen der Tastatur Ansicht zurücksetzen, sonst hängt die Leiste in der Mitte
+const resetViewport = () => setTimeout(() => {
+  const a = document.activeElement;
+  if (!a || !a.matches("input, textarea, select")) window.scrollTo(0, 0);
+}, 80);
+document.addEventListener("focusout", resetViewport);
+if (window.visualViewport) window.visualViewport.addEventListener("resize", () => { if (window.visualViewport.height > window.innerHeight * 0.85) resetViewport(); });
 // Kein Zoomen (Doppeltipp / zwei Finger)
 document.addEventListener("gesturestart", (e) => e.preventDefault());
 document.addEventListener("touchmove", (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });

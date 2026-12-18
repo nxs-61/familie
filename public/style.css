@@ -182,3 +182,53 @@ body {
 }
 .fab { bottom: calc(108px + env(safe-area-inset-bottom)); }
 .page { padding-bottom: 190px; }
+
+/* ---------- iPhone: Seite scrollt in #app, nicht im Dokument (verhindert verrutschte Leiste nach Tastatur) ---------- */
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+#app { position: fixed; inset: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+#sheet { max-height: 92vh; max-height: 92dvh; overscroll-behavior: contain; }
+/* Familie-Liste: lange E-Mails nicht quetschen, Knöpfe darunter */
+.member { flex-wrap: wrap; }
+.member > div:first-child { flex: 1 1 100%; min-width: 0; }
+.member > div:last-child { flex: 1 1 100%; justify-content: flex-end; }
+
+/* ---------- Animationen ---------- */
+#splash { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+  background: #DDEBE3; background-image: radial-gradient(circle at 8% 6%, rgba(72,170,120,.75), transparent 38%), radial-gradient(circle at 95% 18%, rgba(255,170,110,.7), transparent 36%), radial-gradient(circle at 20% 70%, rgba(110,180,230,.6), transparent 40%), radial-gradient(circle at 90% 85%, rgba(170,140,230,.5), transparent 38%);
+  transition: opacity .5s ease, transform .5s ease; }
+#splash.out { opacity: 0; transform: scale(1.06); pointer-events: none; }
+.splash-logo { width: 110px; height: 110px; border-radius: 32px; background: var(--green); display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 20px 50px rgba(47,107,79,.35), inset 0 1px 0 rgba(255,255,255,.3); animation: pop .7s cubic-bezier(.2,1.4,.4,1) both; }
+.splash-logo svg { width: 64px; height: 64px; }
+.splash-logo .tick { stroke-dasharray: 12; stroke-dashoffset: 12; animation: draw .5s .45s ease forwards; }
+.splash-name { font-size: 1.6rem; font-weight: 800; color: var(--text); animation: rise .6s .25s ease both; }
+@keyframes pop { from { transform: scale(.5); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+@keyframes rise { from { transform: translateY(14px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes inRight { from { transform: translateX(28px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes inLeft { from { transform: translateX(-28px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes navIn { from { transform: translateY(120%); } to { transform: none; } }
+@keyframes sheetUp { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+.page.anim-right { animation: inRight .32s cubic-bezier(.2,.8,.2,1) both; }
+.page.anim-left { animation: inLeft .32s cubic-bezier(.2,.8,.2,1) both; }
+.page.anim > * { animation: rise .45s cubic-bezier(.2,.8,.2,1) both; }
+.page.anim-start > * { animation-delay: .75s; }
+.page.anim .list > * { animation: rise .45s cubic-bezier(.2,.8,.2,1) both; }
+.page.anim .list > *:nth-child(1) { animation-delay: .05s; } .page.anim .list > *:nth-child(2) { animation-delay: .1s; }
+.page.anim .list > *:nth-child(3) { animation-delay: .15s; } .page.anim .list > *:nth-child(4) { animation-delay: .2s; }
+.page.anim .list > *:nth-child(n+5) { animation-delay: .25s; }
+.page.anim-start .list > * { animation-delay: .85s !important; }
+.nav-in { animation: navIn .6s .7s cubic-bezier(.2,1.2,.4,1) both; }
+.nav { position: fixed; }
+.nav-pill { position: absolute; top: 6px; bottom: 6px; left: 6px; width: calc((100% - 12px) / 3); border-radius: 24px;
+  background: rgba(255,255,255,.75); box-shadow: 0 2px 10px rgba(31,42,36,.1), inset 0 1px 0 #fff; transition: transform .38s cubic-bezier(.3,1.3,.5,1); z-index: 0; }
+.ni { position: relative; z-index: 1; }
+.ni.on { background: transparent; box-shadow: none; }
+.ni .ic { transition: transform .25s; } .ni.on .ic { transform: scale(1.12); }
+#sheet:not(.hidden) { animation: sheetUp .34s cubic-bezier(.2,.9,.25,1) both; }
+#sheet-bg:not(.hidden) { animation: fadeIn .25s ease both; }
+.check { transition: transform .15s, background .2s; } .check:active { transform: scale(.88); }
+.btn:active, .chip:active, .tab:active, .fab:active { transform: scale(.97); }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
