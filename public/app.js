@@ -330,11 +330,13 @@ function openSheet(html) {
   $("#sheet").innerHTML = `<div class="grab"></div>` + html;
   $("#sheet").classList.remove("hidden");
   $("#sheet-bg").classList.remove("hidden");
+  document.body.classList.add("sheet-open");
 }
 function closeSheet() {
   stopSpeech();
   $("#sheet").classList.add("hidden");
   $("#sheet-bg").classList.add("hidden");
+  document.body.classList.remove("sheet-open");
   $("#sheet").innerHTML = "";
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   resetViewport();
@@ -731,7 +733,9 @@ const resetViewport = () => setTimeout(() => {
   const a = document.activeElement;
   if (!a || !a.matches("input, textarea, select")) window.scrollTo(0, 0);
 }, 80);
-document.addEventListener("focusout", resetViewport);
+document.addEventListener("focusout", () => { document.body.classList.remove("typing"); resetViewport(); });
+// Beim Tippen Leiste/Knopf ausblenden (Android/Fold: sonst über der Tastatur und Grafikfehler)
+document.addEventListener("focusin", (e) => { if (e.target.matches("input:not([type=checkbox]):not([type=radio]), textarea")) document.body.classList.add("typing"); });
 if (window.visualViewport) window.visualViewport.addEventListener("resize", () => { if (window.visualViewport.height > window.innerHeight * 0.85) resetViewport(); });
 // Kein Zoomen (Doppeltipp / zwei Finger)
 document.addEventListener("gesturestart", (e) => e.preventDefault());

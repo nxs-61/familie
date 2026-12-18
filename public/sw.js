@@ -1,5 +1,5 @@
 // Service Worker: Offline-Cache für die App-Hülle + Push-Benachrichtigungen
-const CACHE = "familie-v6";
+const CACHE = "familie-v7";
 const SHELL = ["/", "/index.html", "/app.js", "/style.css", "/manifest.webmanifest", "/icons/icon-192.png"];
 
 self.addEventListener("install", (e) => {

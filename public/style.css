@@ -232,3 +232,24 @@ html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
 .check { transition: transform .15s, background .2s; } .check:active { transform: scale(.88); }
 .btn:active, .chip:active, .tab:active, .fab:active { transform: scale(.97); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* ---------- Android / Galaxy Fold: weniger Unschärfe-Ebenen (sonst weißer Bildschirm beim Tippen) ---------- */
+body { background-attachment: scroll; }
+.task, .sec, .ev, .empty-card, .tab, .chip, .arr, .small-btn, .btn.secondary, .sz button, .lb, .hint, .help-btn, #toast {
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.task, .sec, .ev, .empty-card { background: rgba(255,255,255,.55); }
+.tab, .chip, .arr, .small-btn, .btn.secondary, .sz button, .lb { background: rgba(255,255,255,.66); }
+.tab.on, .chip.on { background: rgba(47,107,79,.95); }
+.help-btn { background: rgba(255,255,255,.7); }
+#toast { background: rgba(31,42,36,.92); }
+#sheet { background: #FAFAF6; -webkit-backdrop-filter: none; backdrop-filter: none; }
+#sheet-bg { background: rgba(20,30,25,.35); -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* Wenn ein Fenster offen ist oder getippt wird: Leiste, Knopf und Verlauf weg */
+body.sheet-open .nav, body.sheet-open .fab, body.sheet-open .fade-bottom,
+body.typing .nav, body.typing .fab, body.typing .fade-bottom { visibility: hidden; }
+/* Breite Bildschirme (Fold aufgeklappt, Tablet): Knopf bündig mit dem Inhalt */
+@media (min-width: 700px) {
+  .fab { right: calc((100vw - 640px) / 2 + 16px); }
+  #sheet { border-radius: 28px; bottom: 16px; max-height: calc(100dvh - 32px); }
+}
